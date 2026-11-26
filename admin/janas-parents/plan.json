@@ -1,0 +1,4 @@
+{
+ "actions": ["minidumps", "startup-times", "power-settings", "driver-versions"],
+ "disabled": false
+}

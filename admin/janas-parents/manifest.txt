@@ -1,0 +1,33 @@
+{
+ "pc": "janas-parents",
+ "disabled": false,
+ "actions": [
+  {
+   "name": "minidumps",
+   "version": 1,
+   "tier": 1,
+   "sha256": "25c42996871f64bcc038bf843e6cb6799ac00b8172156cca8fcd1001720ab1d1"
+  },
+  {
+   "name": "startup-times",
+   "version": 1,
+   "tier": 1,
+   "sha256": "8af62945aec161b030b5ca079ef895fc73bd89a6216e1ef04643c3420434602c"
+  },
+  {
+   "name": "power-settings",
+   "version": 1,
+   "tier": 1,
+   "sha256": "574ae4314e0b28a81918a75398b12986e4a1ad98cc0330fda09907f492ddd6be"
+  },
+  {
+   "name": "driver-versions",
+   "version": 1,
+   "tier": 1,
+   "sha256": "d648eac4c7967b3a0fc390b22368de1356864cf1efb5ee085ed524393176dc4d"
+  }
+ ],
+ "seq": 1,
+ "expires": "2027-01-10"
+}
+# signature: BRKiGSIZd44kFK0tWeROySIpIrB0vhX6WDNlR9ZASY4cXmgiMpdQK3+T0mI6bJc5ao7FylMSywbAd0Bl4Iu775Y+sEynPjxnU3MpIlFMFmxLqfa/LOaO0kctRui73suWcl5iYroMar0lmKCvqcEsXgc/gFqZLEZquPLdcA+wmsjALLInhUcvbxG3N395RL5e26S6OQSfJlGder48YCYbVRxhDT8Yz1wkrM7viXkTsCO3t7m5N6ajBDmVDnFXKa+v+EC5e78okG0+mTXUfyweNKLFd/1EcFG9gzOhtDFgtm8YrcqyyLsaL00FMwaVJQYsiWPc7hDA7FCoQhzX3TpIvC3z1TjBtgvLsbOfQi2fRyCepqP173WJXRTBfGBK3/f/O2raI/fOj//4NU82VuATeBkEsuLkNs3ClUZtSRAYGUgzTMRHaFrDc/wUeueD9zE4oxFTZawo2BI/9FjcnJ9L7qRHUF7w53PQpSclrSVkvZVvubyJih8+wfX5gp14Y/ma
