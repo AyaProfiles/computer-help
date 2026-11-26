@@ -46,6 +46,23 @@ Get-Printer | Format-List *
 
 Save it as `requests/<id>.ps1`, sign it with `tools\Sign.ps1`, then commit and push. A new id means it runs again.
 
+## Admin helper (janas-parents, installed 2026-11-26)
+
+For checks that need admin rights. One scheduled task "Computer Help Admin" runs `admin/AdminHelper.ps1` as SYSTEM every 15 minutes and at start-up, from `C:\ProgramData\ComputerHelpAdmin` (only SYSTEM and Administrators can change it).
+
+- It runs only the actions listed in `admin/<pc>/manifest.txt`. That file is signed with a separate admin key (`computer-help-keys\admin-signing.dpapi`, readable only by Brad's Windows account).
+- Each action `admin/actions/<name>.ps1` is checked for its SHA-256, a rising version, the manifest expiry and seq, the PC id, and its tier. Tier 3 also needs an approved date.
+- The helper never updates itself: changing it needs a visit.
+- Changing actions:
+  1. Edit an action and bump its `# version:`.
+  2. List it in `admin/<pc>/plan.json`.
+  3. Run `C:\Python314\python.exe C:\Claude\bin\ch-admin-publish.py` (no arguments). It hashes, signs, commits `admin/` and pushes.
+- The manifest expires after 45 days, so re-run the tool at least monthly. An expired manifest stops all runs.
+- Reports arrive as "<who> admin" in the Drive folder. Files (minidumps, sleep study) are base64 in the matching "history.csv".
+- **Off switch:** the desktop icon "Stop Computer Help Admin" (no admin prompt) or `"disabled": true` in plan.json. Either one disables the task on its next run.
+- **Uninstall:** Settings > Apps > "Computer Help Admin (Brad)".
+- **Install:** `tools\Build-AdminRequest.ps1 -Pc <id> -Id <new id>` builds a fix request with the setup files inside. Sign it with `Sign.ps1`, then press the orange button on their PC (one admin prompt). It tests the off switch and the uninstall before it reports success.
+
 ## Adding a PC
 
 ```powershell
