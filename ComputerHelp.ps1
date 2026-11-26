@@ -8,7 +8,7 @@
 # Test without the window:  powershell -ExecutionPolicy Bypass -File ComputerHelp.ps1 -ReportOnly
 param([switch]$ReportOnly, [switch]$Record, [switch]$Setup, [switch]$DailyReport)
 
-$Version   = '2026.11.14.4'
+$Version   = '2026.11.26.1'
 $Dir       = $PSScriptRoot
 $RepoRaw   = 'https://raw.githubusercontent.com/AyaProfiles/computer-help/main'
 $TaskName  = 'Computer Help recorder'
@@ -20,6 +20,8 @@ $DailyUntil = [datetime]'2026-11-28'
 $Snapshot  = Join-Path $Dir 'snapshot.json'
 $Changes   = Join-Path $Dir 'changes.csv'
 $Inventory = Join-Path $Dir 'folders.json'
+# Send saves the message here first, so it still reaches Brad if the window is closed or the upload fails.
+$Outbox    = Join-Path $Dir 'outbox'
 $PublicKey = '<RSAKeyValue><Modulus>u5MDLLOaAuRnhR2cR9Gn9GB+cOnKjL3+IHiOYV8GflxGN3miag4S/yBPsaGfAdWsMpPVbagUBoy4OXkxDTmT9ddsO0o7RYJvJrcKHZ0RvLKh0DdACsmcHEPoMVrwpy21E3UeMNWUsKFG67s12x+if6aErMuAMMI45hIhxpK5Jgs3DEzGgtvrvCXv0xPpVo2WjrtwuizIa+9HJcu60POLIRvNMTINqkoO9mNfsVEqlYcbjiwt3Pv28AQxoT0m0wk4wWmZj6IOj8KQUgxTKkRDpPbNLbw/AfkliSrqyrMwWpzCiePP4Gp9pstihwKyzJQaXkTcOvdwO3FaKuiae9SrIPNYWWtgkR+dX8nNbGT521WKPjKIEp6mhZWrKejMaxNCeJ2f+EPphPw+XPYM4MQdcaag5SfGLC5CJyPloMGXSxKiMCD307Q5mR9bP5e8Cwpp1ZEpeK1yv/+NCEijqJHLA30NHIUv7xHP6vyhZ0kb+T5GBQ6eDE9vK4Uihf677Xnd</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>'
 
 $cfgPath = Join-Path $Dir 'config.json'
@@ -229,8 +231,15 @@ function Save-Inventory {
         $m = Get-ChildItem $f.Value -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum
         [pscustomobject]@{ Name = $f.Key; Files = $m.Count; GB = [math]::Round($m.Sum / 1GB, 2) }
     }
-    [pscustomobject]@{ Time = (Get-Date -Format 'yyyy-MM-dd HH:mm'); Folders = @($list) } | ConvertTo-Json -Depth 4 | Set-Content $Inventory
+    # Written to a temp file and then renamed: two runs writing at once left two copies in one file (11-26).
+    $tmp = "$Inventory.$PID.tmp"
+    [pscustomobject]@{ Time = (Get-Date -Format 'yyyy-MM-dd HH:mm'); Folders = @($list) } | ConvertTo-Json -Depth 4 | Set-Content $tmp
+    Move-Item $tmp $Inventory -Force
 }
+
+# The 14-day history as plain text. Get-Content output carries extra properties that ConvertTo-Json
+# turns into an object, which arrived on Drive as "[object Object]".
+function Get-HistoryText { if (Test-Path $History) { [IO.File]::ReadAllText($History) } else { $null } }
 
 function Get-InstalledPrograms {
     @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
@@ -454,8 +463,8 @@ function Get-Report([switch]$Daily) {
             "OneDrive: $(if ($od) { "signed in ($($od -join ', '))" } else { 'not signed in' }), $(if (Get-Process OneDrive -ErrorAction SilentlyContinue) { 'running' } else { 'not running' })"
             $user = Get-LocalUser -Name $env:USERNAME -ErrorAction SilentlyContinue
             if ($user) { "Windows sign-in: $(if ("$($user.PrincipalSource)" -eq 'MicrosoftAccount') { 'Microsoft account' } else { 'local account (no Microsoft account)' })" }
-            if (-not (Test-Path $Inventory)) { Save-Inventory }
-            $inv = Get-Content $Inventory -Raw | ConvertFrom-Json
+            $inv = try { Get-Content $Inventory -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $null }
+            if (-not $inv) { Save-Inventory; $inv = Get-Content $Inventory -Raw | ConvertFrom-Json }
             foreach ($f in (Get-UserFolders).GetEnumerator()) {
                 $where = if ($f.Value -match '\\OneDrive') { 'OneDrive (copied to the cloud)' } elseif ($f.Value -match '^\\\\') { 'network drive' } else { 'this PC only' }
                 $c = $inv.Folders | Where-Object Name -eq $f.Key
@@ -624,9 +633,29 @@ function Send-DailyLog {
     if ((Test-Path $sent)  -and (Get-Item $sent).LastWriteTime  -gt (Get-Date).AddHours(-22))  { return }
     if ((Test-Path $tried) -and (Get-Item $tried).LastWriteTime -gt (Get-Date).AddMinutes(-30)) { return }
     Set-Content $tried (Get-Date -Format s)
-    $history = if (Test-Path $History) { Get-Content $History -Raw } else { $null }
-    Send-ToBrad "Daily log (automatic, until $($DailyUntil.ToString('yyyy-MM-dd')))" (Get-Report -Daily) $history -Quiet
+    Send-ToBrad "Daily log (automatic, until $($DailyUntil.ToString('yyyy-MM-dd')))" (Get-Report -Daily) (Get-HistoryText) -Quiet
     Set-Content $sent (Get-Date -Format s)
+}
+
+# ---- Outbox: messages saved by Send or by closing the window with typed text ----
+function Save-ToOutbox($note) {
+    New-Item -ItemType Directory $Outbox -Force | Out-Null
+    $file = Join-Path $Outbox ('{0:yyyyMMdd-HHmmss}-{1}.json' -f (Get-Date), $PID)
+    [pscustomobject]@{ Time = (Get-Date -Format 'yyyy-MM-dd HH:mm'); Note = "$note" } | ConvertTo-Json | Set-Content $file -Encoding UTF8
+    $file
+}
+
+# The recorder sends what the window could not. Files younger than 10 minutes may still be sending
+# from the window; after 7 days a message is dropped.
+function Send-Outbox {
+    foreach ($f in @(Get-ChildItem $Outbox -Filter *.json -ErrorAction SilentlyContinue | Sort-Object Name)) {
+        if ($f.LastWriteTime -gt (Get-Date).AddMinutes(-10)) { continue }
+        if ($f.LastWriteTime -lt (Get-Date).AddDays(-7)) { Remove-Item $f.FullName; continue }
+        $item = Get-Content $f.FullName -Raw | ConvertFrom-Json
+        $note = if ("$($item.Note)".Trim()) { $item.Note } else { '(nothing typed)' }
+        Send-ToBrad "$note (written $($item.Time), sent later by the recorder)" (Get-Report) (Get-HistoryText)
+        Remove-Item $f.FullName
+    }
 }
 
 if ($ReportOnly) { Get-Report -Daily:$DailyReport; return }
@@ -650,6 +679,7 @@ if ($Record) {
     # Once an hour, take a signed update without waiting for a click.
     if ((Get-Date).Minute -lt 5) { try { & (Join-Path $Dir 'Launcher.ps1') -UpdateOnly } catch { } }
     try { Send-DailyLog } catch { }
+    try { Send-Outbox } catch { }
     return
 }
 
@@ -744,13 +774,17 @@ $fixButton.Add_Click({
     $fixButton.Enabled = $false
 })
 
+$script:queued = $null
 $bradButton.Add_Click({
+    # Saved before the slow check, so closing the window now can't lose the message.
+    $script:queued = try { Save-ToOutbox $note.Text } catch { $null }
+    $script:queuedText = $note.Text
     $report = Get-CachedReport
     $label.Text = 'Sending to Brad...'
     $form.Refresh()
     try {
-        $history = if (Test-Path $History) { Get-Content $History -Raw } else { $null }
-        Send-ToBrad $note.Text $report $history
+        Send-ToBrad $note.Text $report (Get-HistoryText)
+        if ($script:queued) { Remove-Item $script:queued -ErrorAction SilentlyContinue }
         $label.Text = "Sent! Brad has your report.`r`nHe will get back to you."
     } catch {
         # Upload failed (no internet, setup problem): fall back to an email they send themselves.
@@ -766,6 +800,11 @@ $bradButton.Add_Click({
 
 $closeButton.Add_Click({ $form.Close() })
 
+# Typed something but closed without pressing Send: the recorder sends it.
+$form.Add_FormClosing({
+    if ("$($note.Text)".Trim() -and $note.Text -ne $script:queuedText) { try { Save-ToOutbox $note.Text | Out-Null } catch { } }
+})
+
 [void]$form.ShowDialog()
 # end-of-computer-help
-# signature: GNXKvCAM20cywTDeX9Nfc6fOH6EIO2D3tYJw2MNvjKng2qcpv7/gVrUZEHqE+6NuhEvybnzjS3LZz3n7PZtD+A8+9xxcse3T6XmgXlMren4UvltWSrO7RyTiisGb8DTn1LvZdb3S9FE1FW3Ip/WVWPNF00D/TZfPuQ+JOPcXpVblwsLioLByN6MQ9cWXZUdttmxSv829UQGVnTKk8Dpraf1CTziJGft/p9xZDGdQZkfNfxD1Z7BDwTmTx7+Y+g7D6Zgot1fLnAMFTFUPMkKZwMlGPEk7iIj+ZPG6Vy3EM/XSrN7fk9d6lvieN1ECtYOjuPlpcEqxebyp4R/wL3a+yiAvUFqN1CXEJFg7zB/g+8TtutknekknTQBL4esLZzQZrzic0Uppi1FiCNz605Tbe7RZ9sEb+ka86bsuv7xVON49Hh61LuI0hZ2E6/JNdCKN9NXBADU1XNd+3pLg7GLxBuuqOvRBatdxsVBc/TwSJtrVPvqnq9bO8nHIdBGcTxer
+# signature: jx4Ak196hwLaimQq3xeLF0Utvcarqdqfuh5cZmn7e/4eB/ErlkAGCE/1nAGt+O9OU6GdzTH36TZf3pAv/w4sbLSRAgWWiJ5UdQDaWlu7V4GezPc7VeFZp9vnGJa9lcrm26Sg1hMQrByujjyAt022jYPNYuhtxyQCc3iMtZMacTRlmRfXmwyqdFEW3ROKKh61vQTZ8RzRXorqg2bJED5iMKpayIwY9YVCVKsdU7I/Iiv4emfyq5r/mZpKF/+SeCeTdubgUJW4Rk2a4L2zNWuq90szClQNbJBsIWgpqJn/W6lt7j59ntuSjMHdXjZYSCx8EdGL96ZLV1dhH7gPlwrkjE7O1d1oHzFzFlWxNR0zzTFhMEXov2HIcm5/E2TfQznBNu7Vm8xGCtXqBjgnmBdbUjsfStLFkIy3nXrxZUkbEmQ8uWkVuVNjIhMKcC/rcWDWNsleSxYDbtt9CKx5ErapNkA7kdtVh7uGLTG8ezbRcECM9VNAUL/sAeHkmmg+v6/g
