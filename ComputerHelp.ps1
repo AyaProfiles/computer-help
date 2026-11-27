@@ -8,7 +8,7 @@
 # Test without the window:  powershell -ExecutionPolicy Bypass -File ComputerHelp.ps1 -ReportOnly
 param([switch]$ReportOnly, [switch]$Record, [switch]$Setup, [switch]$DailyReport)
 
-$Version   = '2026.11.26.1'
+$Version   = '2026.11.26.2'
 $Dir       = $PSScriptRoot
 $RepoRaw   = 'https://raw.githubusercontent.com/AyaProfiles/computer-help/main'
 $TaskName  = 'Computer Help recorder'
@@ -16,7 +16,7 @@ $History   = Join-Path $Dir 'history.csv'
 $DoneFile  = Join-Path $Dir 'requests-done.txt'
 # Brad's trial (2026-11-14): the recorder sends a technical report and the 14-day history about once a day
 # until this date, to find slowdowns. To extend it, change the date, bump $Version and sign.
-$DailyUntil = [datetime]'2026-11-28'
+$DailyUntil = [datetime]'2026-12-31'
 $Snapshot  = Join-Path $Dir 'snapshot.json'
 $Changes   = Join-Path $Dir 'changes.csv'
 $Inventory = Join-Path $Dir 'folders.json'
@@ -807,4 +807,4 @@ $form.Add_FormClosing({
 
 [void]$form.ShowDialog()
 # end-of-computer-help
-# signature: jx4Ak196hwLaimQq3xeLF0Utvcarqdqfuh5cZmn7e/4eB/ErlkAGCE/1nAGt+O9OU6GdzTH36TZf3pAv/w4sbLSRAgWWiJ5UdQDaWlu7V4GezPc7VeFZp9vnGJa9lcrm26Sg1hMQrByujjyAt022jYPNYuhtxyQCc3iMtZMacTRlmRfXmwyqdFEW3ROKKh61vQTZ8RzRXorqg2bJED5iMKpayIwY9YVCVKsdU7I/Iiv4emfyq5r/mZpKF/+SeCeTdubgUJW4Rk2a4L2zNWuq90szClQNbJBsIWgpqJn/W6lt7j59ntuSjMHdXjZYSCx8EdGL96ZLV1dhH7gPlwrkjE7O1d1oHzFzFlWxNR0zzTFhMEXov2HIcm5/E2TfQznBNu7Vm8xGCtXqBjgnmBdbUjsfStLFkIy3nXrxZUkbEmQ8uWkVuVNjIhMKcC/rcWDWNsleSxYDbtt9CKx5ErapNkA7kdtVh7uGLTG8ezbRcECM9VNAUL/sAeHkmmg+v6/g
+# signature: FRxANYUzU6u1iN1mQ8VKBuPTHtWxwwDRvSBFi4MDl9e1EqvLNwavrMnBKr09Kj3+QGI7IEuhIAhW1innG2BhoEeScJmaWAcoPQo4z/3En8q9JmfVM1OxWRn8EmUTf2pGqqbtKqSLl1ElsRjFfeFQRqo6gh/on/stHMLvoCz02F9TqoUO7WNR0fJ1nRLrTJg/WggXxv5AKMyZBEKRivW7vcpMTl+hAkgRL28WNwPMoU0/6D6Ox37B6+40SaJI6gnF95XRBgO6GMHSjrTnzG9ocOGnNE2guINqxe3fZlx9hfQu/xtOHLr9qNut2+qGm0lHS+PzCrwDfiO0gv70DEGn0B7C2bL0XRCy9v0xgdXX2CfT2InNoTualJsVluZvF1+4AJOz0Hm/tzJUoQHVX6wzbCCgkQKFjxYLfvSwDbVbBLIu5Ah1/F1kl+QskHUI9hwCKecXbvPcotdVUR+vaQmz5KWrqsAvm1bCKyan+WtjUQhyJO5+KhJzfiJvL2uiJXg6
